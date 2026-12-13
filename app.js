@@ -1,32 +1,98 @@
-/* ---------- camera database ---------- */
+/* ---------- camera database ----------
+   Sensor sizes are the active imaging area for each recording format,
+   sourced from manufacturer spec sheets (ARRI format posters, RED
+   technical specifications, Sony VENICE 2 mode tables) and vfxcamdb.com. */
 const CAMERA_DB = {
   ARRI: {
-    "Alexa Mini": ["3.2K Open Gate 4:3", "2.8K 16:9", "2K 16:9"],
-    "Alexa Mini LF": ["4.5K LF Open Gate", "4K LF 16:9", "3.8K LF 2.39:1", "2.8K S35 16:9"],
-    "Alexa LF": ["4.5K LF Open Gate", "4K LF 16:9"],
-    "Alexa 35": ["4.6K Open Gate 3:2", "4K 16:9", "3.3K 6:5 Open Gate", "2.8K 16:9"],
-    Amira: ["2.8K 16:9", "2K 16:9"],
+    "Alexa Mini": [
+      { res: "3.4K Open Gate 4:3", sensor: "28.25 x 18.17 mm" },
+      { res: "2.8K 16:9", sensor: "23.76 x 13.37 mm" },
+      { res: "2K 16:9", sensor: "23.66 x 13.30 mm" },
+    ],
+    "Alexa Mini LF": [
+      { res: "4.5K LF Open Gate", sensor: "36.70 x 25.54 mm" },
+      { res: "3.8K LF 16:9", sensor: "31.68 x 17.82 mm" },
+      { res: "4.5K LF 2.39:1", sensor: "36.70 x 15.31 mm" },
+      { res: "2.8K S35 16:9", sensor: "23.76 x 13.37 mm" },
+    ],
+    "Alexa LF": [
+      { res: "4.5K LF Open Gate", sensor: "36.70 x 25.54 mm" },
+      { res: "3.8K LF 16:9", sensor: "31.68 x 17.82 mm" },
+    ],
+    "Alexa 35": [
+      { res: "4.6K Open Gate 3:2", sensor: "27.99 x 19.22 mm" },
+      { res: "4K 16:9", sensor: "24.88 x 14.00 mm" },
+      { res: "3.8K 16:9", sensor: "23.33 x 13.12 mm" },
+      { res: "3.3K 6:5", sensor: "20.22 x 16.95 mm" },
+    ],
+    "Alexa 65": [
+      { res: "6.5K Open Gate", sensor: "54.12 x 25.58 mm" },
+      { res: "4.5K LF Open Gate", sensor: "36.70 x 25.54 mm" },
+      { res: "5.1K 16:9", sensor: "42.24 x 23.76 mm" },
+      { res: "4.3K 3:2", sensor: "35.64 x 23.76 mm" },
+    ],
+    Amira: [
+      { res: "2.8K 16:9", sensor: "23.76 x 13.37 mm" },
+      { res: "2K 16:9", sensor: "23.66 x 13.30 mm" },
+    ],
   },
   RED: {
-    "V-RAPTOR XL 8K VV": ["8K FF 17:9", "8K 2.4:1", "6K FF 16:9"],
-    "V-RAPTOR 8K VV": ["8K FF 17:9", "6K FF 16:9"],
-    "KOMODO-X 6K": ["6K 17:9", "6K 2:1", "4K 17:9"],
-    "MONSTRO 8K VV": ["8K VV 17:9", "6K 16:9"],
-    "HELIUM 8K S35": ["8K S35 17:9", "6K S35 2:1"],
-    "GEMINI 5K S35": ["5K S35 17:9", "4K S35 2:1"],
+    "V-RAPTOR XL 8K VV": [
+      { res: "8K FF 17:9", sensor: "40.96 x 21.60 mm" },
+      { res: "8K 2.4:1", sensor: "40.96 x 21.60 mm" },
+      { res: "6K FF 16:9", sensor: "40.96 x 21.60 mm" },
+    ],
+    "V-RAPTOR 8K VV": [
+      { res: "8K FF 17:9", sensor: "40.96 x 21.60 mm" },
+      { res: "6K FF 16:9", sensor: "40.96 x 21.60 mm" },
+    ],
+    "KOMODO-X 6K": [
+      { res: "6K 17:9", sensor: "27.03 x 14.26 mm" },
+      { res: "6K 2:1", sensor: "27.03 x 14.26 mm" },
+      { res: "4K 17:9", sensor: "27.03 x 14.26 mm" },
+    ],
+    "MONSTRO 8K VV": [
+      { res: "8K VV 17:9", sensor: "40.96 x 21.60 mm" },
+      { res: "6K 16:9", sensor: "40.96 x 21.60 mm" },
+    ],
+    "HELIUM 8K S35": [
+      { res: "8K S35 17:9", sensor: "29.90 x 15.77 mm" },
+      { res: "6K S35 2:1", sensor: "29.90 x 15.77 mm" },
+    ],
+    "GEMINI 5K S35": [
+      { res: "5K S35 17:9", sensor: "30.72 x 18.00 mm" },
+      { res: "4K S35 2:1", sensor: "30.72 x 18.00 mm" },
+    ],
   },
   Sony: {
-    "VENICE 2 8K": ["8.6K FF 17:9", "6K FF 16:9", "4K S35 17:9"],
-    "VENICE 1 6K": ["6K FF 17:9", "4K S35 16:9"],
+    "VENICE 2 8K": [
+      { res: "8.6K FF 17:9", sensor: "35.9 x 19.0 mm" },
+      { res: "7.6K FF 16:9", sensor: "32.0 x 18.0 mm" },
+      { res: "5.8K S35 17:9", sensor: "24.1 x 12.7 mm" },
+    ],
+    "VENICE 1 6K": [
+      { res: "6K FF 17:9", sensor: "36.0 x 19.0 mm" },
+      { res: "4K S35 17:9", sensor: "24.3 x 12.8 mm" },
+    ],
   },
 };
 const CUSTOM_RES_VALUE = "__custom__";
+
+function sensorForRes(make, model, res) {
+  const list = CAMERA_DB[make] && CAMERA_DB[make][model];
+  const entry = list && list.find((r) => r.res === res);
+  return entry ? entry.sensor : "";
+}
 
 function camMakeModel(cam) {
   return cam.make === "Custom" ? cam.model : `${cam.make} ${cam.model}`;
 }
 function camFullLabel(cam) {
   return `${cam.label ? cam.label + " · " : ""}${camMakeModel(cam)}`;
+}
+function camResText(cam) {
+  if (!cam.resolution) return "—";
+  return cam.sensorSize ? `${cam.resolution} (${cam.sensorSize})` : cam.resolution;
 }
 function nextCameraLabel(report) {
   const used = new Set(report.cameras.map((c) => c.label));
@@ -322,7 +388,7 @@ function renderCamerasList(report) {
     row.innerHTML = `
       <div class="card-body">
         <div class="card-title">${escapeHtml(camFullLabel(cam))}</div>
-        <div class="card-sub">${escapeHtml(cam.resolution || "—")}</div>
+        <div class="card-sub">${escapeHtml(camResText(cam))}</div>
       </div>
       <div class="card-chevron">&rsaquo;</div>
     `;
@@ -374,15 +440,16 @@ function populateResolutionSelect(make, model, selectedRes) {
   const resList = (CAMERA_DB[make] && CAMERA_DB[make][model]) || [];
   for (const r of resList) {
     const opt = document.createElement("option");
-    opt.value = r;
-    opt.textContent = r;
+    opt.value = r.res;
+    opt.textContent = r.sensor ? `${r.res} (${r.sensor})` : r.res;
     sel.appendChild(opt);
   }
   const customOpt = document.createElement("option");
   customOpt.value = CUSTOM_RES_VALUE;
   customOpt.textContent = "Custom…";
   sel.appendChild(customOpt);
-  if (selectedRes && resList.includes(selectedRes)) sel.value = selectedRes;
+  const hasRes = resList.some((r) => r.res === selectedRes);
+  if (selectedRes && hasRes) sel.value = selectedRes;
   else if (selectedRes) sel.value = CUSTOM_RES_VALUE;
 }
 
@@ -475,6 +542,7 @@ $("#cameraForm").addEventListener("submit", async (e) => {
   cam.make = make;
   cam.model = model;
   cam.resolution = resolution;
+  cam.sensorSize = sensorForRes(make, model, resolution);
 
   await dbPut(report);
   await openReport(report.id);
@@ -509,7 +577,7 @@ function renderCamSection(report, selectedCameraId) {
   if (report.cameras.length === 1) {
     const cam = report.cameras[0];
     wrap.className = "cam-display";
-    wrap.innerHTML = `<span class="cam-display-label">Cam (locked)</span>${escapeHtml(camFullLabel(cam))} — ${escapeHtml(cam.resolution || "—")}`;
+    wrap.innerHTML = `<span class="cam-display-label">Cam (locked)</span>${escapeHtml(camFullLabel(cam))} — ${escapeHtml(camResText(cam))}`;
     return;
   }
   wrap.className = "";
@@ -757,7 +825,7 @@ async function exportReportPdf(report) {
     const colW = (pageW - margin * 2) / 2;
     const cam = report.cameras.find((c) => c.id === shot.cameraId);
     const camText = cam ? camFullLabel(cam) : "—";
-    const resText = cam ? cam.resolution || "—" : "—";
+    const resText = cam ? camResText(cam) : "—";
     const rigText = shot.rigType === "Custom" ? shot.rigCustom || "—" : shot.rigType || "—";
     const rows = [
       ["Card", shot.card],
