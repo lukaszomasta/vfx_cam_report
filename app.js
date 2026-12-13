@@ -492,7 +492,11 @@ $("#deleteCameraBtn").addEventListener("click", async () => {
 });
 
 /* ---------- SHOT view ---------- */
-const fieldIds = ["card", "clip", "lens", "tiltIn", "tiltOut", "rollIn", "rollOut", "focusIn", "focusOut", "notes"];
+const fieldIds = [
+  "card", "clip", "lens", "fps", "shutter",
+  "tiltIn", "tiltOut", "rollIn", "rollOut", "focusIn", "focusOut",
+  "camHeightIn", "camHeightOut", "notes",
+];
 
 function renderCamSection(report, selectedCameraId) {
   const wrap = $("#camDisplayWrap");
@@ -761,16 +765,22 @@ async function exportReportPdf(report) {
       ["Cam", camText],
       ["Lens", shot.lens],
       ["Res", resText],
+      ["FPS", shot.fps],
+      ["Shutter", shot.shutter],
       ["Tilt In", shot.tiltIn],
       ["Tilt Out", shot.tiltOut],
       ["Roll In", shot.rollIn],
       ["Roll Out", shot.rollOut],
       ["Focus In", shot.focusIn],
       ["Focus Out", shot.focusOut],
+      ["Cam Height In", shot.camHeightIn],
+      ["Cam Height Out", shot.camHeightOut],
       ["Rig", rigText],
     ];
     const rowH = 8;
     doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    const labelColW = Math.max(...rows.map((r) => doc.getTextWidth(r[0] + ":"))) + 4;
     for (let r = 0; r < rows.length; r++) {
       const col = r % 2;
       const row = Math.floor(r / 2);
@@ -780,7 +790,7 @@ async function exportReportPdf(report) {
       doc.setFont("helvetica", "bold");
       doc.text(label + ":", x, ry);
       doc.setFont("helvetica", "normal");
-      doc.text(value || "—", x + 23, ry);
+      doc.text(value || "—", x + labelColW, ry);
     }
     y += Math.ceil(rows.length / 2) * rowH + 4;
 
