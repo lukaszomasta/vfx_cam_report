@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Cam Assist</title>
+<meta name="theme-color" content="#121212">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+
+  <header id="topbar">
+    <button id="backBtn" class="icon-btn hidden" aria-label="Back">&larr;</button>
+    <h1 id="pageTitle">Cam Assist</h1>
+    <button id="deleteReportBtn" class="icon-btn hidden" aria-label="Delete report">&#128465;</button>
+  </header>
+
+  <main id="main">
+
+    <!-- HOME: list of reports -->
+    <section id="view-home" class="view active">
+      <div id="reportList" class="list"></div>
+      <p id="homeEmpty" class="empty-hint hidden">No reports yet. Start one with the button below.</p>
+    </section>
+
+    <!-- NEW REPORT FORM -->
+    <section id="view-new-report" class="view">
+      <form id="newReportForm" class="form">
+        <label>Date
+          <input type="date" id="nr_date" required>
+        </label>
+        <label>Project
+          <input type="text" id="nr_project" placeholder="Project / production name" required autocomplete="off">
+        </label>
+        <label>VFX Supervisor
+          <input type="text" id="nr_vfxSup" placeholder="Name" autocomplete="off">
+        </label>
+        <label>Contact Email
+          <input type="email" id="nr_email" placeholder="name@example.com" autocomplete="off">
+        </label>
+        <div class="form-actions">
+          <button type="submit" class="btn primary">Create Report</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- REPORT: shot list for one day -->
+    <section id="view-report" class="view">
+      <div class="report-header" id="reportHeaderInfo"></div>
+
+      <div class="cameras-section">
+        <div class="cameras-section-head">
+          <span>Cameras</span>
+          <button type="button" id="addCameraBtn" class="btn ghost small">+ Add Camera</button>
+        </div>
+        <div id="cameraList" class="list"></div>
+      </div>
+
+      <div id="shotList" class="list"></div>
+      <p id="reportEmpty" class="empty-hint hidden">No shots logged yet.</p>
+      <div class="report-actions">
+        <button id="exportPdfBtn" class="btn ghost">Export PDF</button>
+      </div>
+    </section>
+
+    <!-- CAMERA: add / edit -->
+    <section id="view-camera" class="view">
+      <form id="cameraForm" class="form">
+        <label>Label
+          <input type="text" id="c_label" placeholder="A" autocomplete="off">
+        </label>
+        <label>Make
+          <select id="c_make"></select>
+        </label>
+        <label id="c_model_wrap">Model
+          <select id="c_model"></select>
+        </label>
+        <label id="c_customModel_wrap" class="hidden">Custom Model
+          <input type="text" id="c_customModel" autocomplete="off">
+        </label>
+        <label id="c_res_wrap">Resolution
+          <select id="c_res"></select>
+        </label>
+        <label id="c_customRes_wrap" class="hidden">Custom Resolution
+          <input type="text" id="c_customRes" autocomplete="off">
+        </label>
+        <div class="form-actions">
+          <button type="button" id="deleteCameraBtn" class="btn danger hidden">Delete</button>
+          <button type="submit" class="btn primary">Save Camera</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- SHOT: add / edit -->
+    <section id="view-shot" class="view">
+      <form id="shotForm" class="form">
+        <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
+
+        <div class="shot-top-row">
+          <div class="photo-capture" id="photoCapture">
+            <img id="photoPreview" hidden alt="Shot photo">
+            <div id="photoPlaceholder">
+              <span class="cam-icon">&#128247;</span>
+              <span>Tap to capture</span>
+            </div>
+            <button type="button" id="retakeBtn" class="btn ghost small hidden">Retake</button>
+          </div>
+          <div class="side-fields">
+            <label>Card <input type="text" id="f_card" autocomplete="off"></label>
+            <label>Clip <input type="text" id="f_clip" autocomplete="off"></label>
+          </div>
+        </div>
+
+        <div id="camDisplayWrap" class="cam-display"></div>
+
+        <label>Lens <input type="text" id="f_lens" autocomplete="off"></label>
+
+        <div class="field-grid">
+          <label>Tilt In <input type="text" id="f_tiltIn" autocomplete="off"></label>
+          <label>Tilt Out <input type="text" id="f_tiltOut" autocomplete="off"></label>
+          <label>Roll In <input type="text" id="f_rollIn" autocomplete="off"></label>
+          <label>Roll Out <input type="text" id="f_rollOut" autocomplete="off"></label>
+          <label>Focus In <input type="text" id="f_focusIn" autocomplete="off"></label>
+          <label>Focus Out <input type="text" id="f_focusOut" autocomplete="off"></label>
+        </div>
+
+        <label>Rig
+          <select id="f_rig">
+            <option>Dolly</option>
+            <option>Crane</option>
+            <option>Techno</option>
+            <option>Ronin</option>
+            <option>Handheld</option>
+            <option>Custom</option>
+          </select>
+        </label>
+        <label id="f_rigCustom_wrap" class="hidden">Custom Rig
+          <input type="text" id="f_rigCustom" autocomplete="off">
+        </label>
+
+        <label class="notes-field">Notes
+          <textarea id="f_notes" rows="3"></textarea>
+        </label>
+
+        <div class="form-actions">
+          <button type="button" id="deleteShotBtn" class="btn danger hidden">Delete Shot</button>
+          <button type="submit" class="btn primary">Save Shot</button>
+        </div>
+      </form>
+    </section>
+
+  </main>
+
+  <button id="fab" class="fab">+</button>
+</div>
+
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
