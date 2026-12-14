@@ -1,4 +1,4 @@
-const CACHE = "cam-assist-v5";
+const CACHE = "cam-assist-v7";
 const ASSETS = [
   "./",
   "./index.html",
@@ -13,7 +13,12 @@ const ASSETS = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches
+      .open(CACHE)
+      .then((cache) =>
+        Promise.all(ASSETS.map((url) => fetch(url, { cache: "reload" }).then((res) => cache.put(url, res))))
+      )
+      .then(() => self.skipWaiting())
   );
 });
 

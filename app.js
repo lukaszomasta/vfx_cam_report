@@ -616,6 +616,7 @@ function resetShotForm() {
   $("#photoPlaceholder").classList.remove("hidden");
   $("#retakeBtn").classList.add("hidden");
   $("#deleteShotBtn").classList.add("hidden");
+  $("#duplicateShotBtn").classList.add("hidden");
 }
 
 $("#f_rig").addEventListener("change", () => {
@@ -648,8 +649,30 @@ async function openShot(shotId) {
     $("#retakeBtn").classList.remove("hidden");
   }
   $("#deleteShotBtn").classList.remove("hidden");
+  $("#duplicateShotBtn").classList.remove("hidden");
   showView("shot");
 }
+
+$("#duplicateShotBtn").addEventListener("click", async () => {
+  if (!state.currentShotId) return;
+  const report = await dbGet(state.currentReportId);
+  const src = report.shots.find((s) => s.id === state.currentShotId);
+  if (!src) return;
+  const maxNum = report.shots.reduce((m, s) => Math.max(m, s.shotNumber || 0), 0);
+  const copy = {
+    id: uid(),
+    shotNumber: maxNum + 1,
+    timestamp: new Date().toISOString(),
+    photo: null,
+  };
+  for (const f of fieldIds) copy[f] = f === "notes" ? "" : src[f];
+  copy.rigType = src.rigType;
+  copy.rigCustom = src.rigCustom;
+  copy.cameraId = src.cameraId;
+  report.shots.push(copy);
+  await dbPut(report);
+  await openShot(copy.id);
+});
 
 $("#photoCapture").addEventListener("click", (e) => {
   if (e.target.closest("#retakeBtn")) return;
