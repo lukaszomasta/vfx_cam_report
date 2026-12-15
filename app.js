@@ -1135,11 +1135,24 @@ $("#duplicateShotBtn").addEventListener("click", async () => {
 
 $("#photoCapture").addEventListener("click", (e) => {
   if (e.target.closest("#retakeBtn")) return;
+  const img = $("#photoPreview");
+  if (!img.classList.contains("hidden") && img.src) {
+    $("#photoViewerImg").src = img.src;
+    $("#photoViewer").classList.remove("hidden");
+    return;
+  }
   $("#photoInput").click();
 });
 $("#retakeBtn").addEventListener("click", (e) => {
   e.stopPropagation();
   $("#photoInput").click();
+});
+$("#closePhotoViewer").addEventListener("click", () => {
+  $("#photoViewer").classList.add("hidden");
+  $("#photoViewerImg").removeAttribute("src");
+});
+$("#photoViewer").addEventListener("click", (e) => {
+  if (e.target.id === "photoViewer") $("#closePhotoViewer").click();
 });
 
 $("#photoInput").addEventListener("change", async (e) => {

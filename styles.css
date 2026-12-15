@@ -306,6 +306,27 @@ img.card-thumb { object-fit: cover; }
   right: 10px;
 }
 
+/* --- photo viewer (full-size lightbox) --- */
+.photo-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.photo-viewer img {
+  max-width: 92vw;
+  max-height: 85vh;
+  object-fit: contain;
+}
+.photo-viewer .btn {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+
 /* --- FAB --- */
 .fab {
   position: fixed;
