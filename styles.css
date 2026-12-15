@@ -327,3 +327,30 @@ img.card-thumb { object-fit: cover; }
 }
 .fab:active { filter: brightness(0.92); }
 .fab.hidden { display: none; }
+
+/* --- checkbox rows / new lens inline --- */
+.form label.check-label {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.95rem;
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: normal;
+  padding: 4px 0;
+}
+.check-label input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+  margin: 0;
+}
+.new-lens {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+.new-lens .hint { color: var(--text-dim); font-size: 0.8rem; }

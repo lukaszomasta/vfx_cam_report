@@ -84,6 +84,14 @@ function sensorForRes(make, model, res) {
   return entry ? entry.sensor : "";
 }
 
+/* "36.7x25.54" / "36.7 × 25.54mm" -> "36.7 x 25.54 mm" */
+function normalizeSensor(str) {
+  const t = (str || "").trim();
+  if (!t) return "";
+  const m = t.match(/^([\d.,]+)\s*(?:x|×|\*)\s*([\d.,]+)\s*(?:mm)?$/i);
+  return m ? `${m[1].replace(",", ".")} x ${m[2].replace(",", ".")} mm` : t;
+}
+
 function camMakeModel(cam) {
   return cam.make === "Custom" ? cam.model : `${cam.make} ${cam.model}`;
 }
@@ -98,6 +106,27 @@ function nextCameraLabel(report) {
   const used = new Set(report.cameras.map((c) => c.label));
   for (const ch of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") if (!used.has(ch)) return ch;
   return "";
+}
+
+const NEW_LENS_VALUE = "__new__";
+function lensDetail(lens) {
+  if (lens.zoom) {
+    const range = [lens.focalMin, lens.focalMax].filter(Boolean).join("–");
+    return range ? `Zoom ${range}` : "Zoom";
+  }
+  return lens.focal || "Prime";
+}
+function findLensByName(report, name) {
+  const key = (name || "").trim().toLowerCase();
+  return key ? report.lenses.find((l) => l.name.trim().toLowerCase() === key) : null;
+}
+/* the lens record a shot points to (by id, falling back to the saved name) */
+function shotLens(report, shot) {
+  return report.lenses.find((l) => l.id === shot.lensId) || findLensByName(report, shot.lens) || null;
+}
+function shotLensName(report, shot) {
+  const lens = report.lenses.find((l) => l.id === shot.lensId);
+  return lens ? lens.name : shot.lens || "";
 }
 
 /* ---------- tiny IndexedDB wrapper ---------- */
@@ -136,9 +165,19 @@ async function dbGet(id) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, "readonly");
     const req = tx.objectStore(STORE).get(id);
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => resolve(normalizeReport(req.result));
     req.onerror = () => reject(req.error);
   });
+}
+
+/* older reports predate the lens list */
+function normalizeReport(r) {
+  if (r) {
+    r.cameras = r.cameras || [];
+    r.lenses = r.lenses || [];
+    r.shots = r.shots || [];
+  }
+  return r;
 }
 
 async function dbPut(report) {
@@ -167,6 +206,7 @@ const state = {
   currentReportId: null,
   currentShotId: null,
   currentCameraId: null,
+  currentLensId: null,
   pendingPhotoBlob: null,
   pendingPhotoRemoved: false,
 };
@@ -195,6 +235,7 @@ const views = {
   newReport: $("#view-new-report"),
   report: $("#view-report"),
   camera: $("#view-camera"),
+  lens: $("#view-lens"),
   shot: $("#view-shot"),
 };
 
@@ -215,6 +256,8 @@ function showView(name) {
     fab.textContent = "+";
   } else if (name === "camera") {
     topbar.title.textContent = state.currentCameraId ? "Edit Camera" : "Add Camera";
+  } else if (name === "lens") {
+    topbar.title.textContent = state.currentLensId ? "Edit Lens" : "Add Lens";
   } else if (name === "shot") {
     topbar.title.textContent = state.currentShotId ? "Edit Shot" : "Add Shot";
   }
@@ -349,6 +392,7 @@ async function openReport(id) {
   `;
 
   renderCamerasList(report);
+  renderLensList(report);
 
   const shots = [...report.shots].sort((a, b) => a.shotNumber - b.shotNumber);
   const list = $("#shotList");
@@ -366,7 +410,7 @@ async function openReport(id) {
     card.innerHTML = `
       ${thumbHtml}
       <div class="card-body">
-        <div class="card-title">#${s.shotNumber} &middot; ${escapeHtml(camText)} / ${escapeHtml(s.lens || "—")}</div>
+        <div class="card-title">#${s.shotNumber} &middot; ${escapeHtml(camText)} / ${escapeHtml(shotLensName(report, s) || "—")}</div>
         <div class="card-sub">Card ${escapeHtml(s.card || "—")} &middot; Clip ${escapeHtml(s.clip || "—")}</div>
         <div class="card-meta">${escapeHtml(s.notes || "")}</div>
       </div>
@@ -394,6 +438,24 @@ function renderCamerasList(report) {
     `;
     row.addEventListener("click", () => openCamera(cam.id));
     camList.appendChild(row);
+  }
+}
+
+function renderLensList(report) {
+  const list = $("#lensList");
+  list.innerHTML = "";
+  for (const lens of report.lenses) {
+    const row = document.createElement("div");
+    row.className = "card compact";
+    row.innerHTML = `
+      <div class="card-body">
+        <div class="card-title">${escapeHtml(lens.name)}</div>
+        <div class="card-sub">${escapeHtml(lensDetail(lens))}</div>
+      </div>
+      <div class="card-chevron">&rsaquo;</div>
+    `;
+    row.addEventListener("click", () => openLens(lens.id));
+    list.appendChild(row);
   }
 }
 
@@ -460,6 +522,7 @@ function updateCameraFormVisibility() {
   $("#c_res_wrap").classList.toggle("hidden", isCustomMake);
   const isCustomRes = isCustomMake || $("#c_res").value === CUSTOM_RES_VALUE;
   $("#c_customRes_wrap").classList.toggle("hidden", !isCustomRes);
+  $("#c_customSensor_wrap").classList.toggle("hidden", !isCustomRes);
 }
 
 $("#c_make").addEventListener("change", () => {
@@ -486,6 +549,7 @@ function resetCameraForm(report) {
   $("#c_label").value = nextCameraLabel(report);
   $("#c_customModel").value = "";
   $("#c_customRes").value = "";
+  $("#c_customSensor").value = "";
   $("#deleteCameraBtn").classList.add("hidden");
 }
 
@@ -510,7 +574,9 @@ async function openCamera(camId) {
     $("#c_make").value = cam.make;
     populateModelSelect(cam.make, cam.model);
     populateResolutionSelect(cam.make, cam.model, cam.resolution);
+    if ($("#c_res").value === CUSTOM_RES_VALUE) $("#c_customRes").value = cam.resolution || "";
   }
+  if (!sensorForRes(cam.make, cam.model, cam.resolution)) $("#c_customSensor").value = cam.sensorSize || "";
   updateCameraFormVisibility();
   $("#deleteCameraBtn").classList.remove("hidden");
   showView("camera");
@@ -542,7 +608,7 @@ $("#cameraForm").addEventListener("submit", async (e) => {
   cam.make = make;
   cam.model = model;
   cam.resolution = resolution;
-  cam.sensorSize = sensorForRes(make, model, resolution);
+  cam.sensorSize = sensorForRes(make, model, resolution) || normalizeSensor($("#c_customSensor").value);
 
   await dbPut(report);
   await openReport(report.id);
@@ -559,9 +625,86 @@ $("#deleteCameraBtn").addEventListener("click", async () => {
   await openReport(report.id);
 });
 
+/* ---------- LENS view ---------- */
+function updateLensFormVisibility() {
+  const zoom = $("#l_zoom").checked;
+  $("#l_focal_wrap").classList.toggle("hidden", zoom);
+  $("#l_range_wrap").classList.toggle("hidden", !zoom);
+}
+$("#l_zoom").addEventListener("change", updateLensFormVisibility);
+
+function resetLensForm() {
+  state.currentLensId = null;
+  for (const id of ["l_name", "l_focal", "l_focalMin", "l_focalMax"]) $("#" + id).value = "";
+  $("#l_zoom").checked = false;
+  updateLensFormVisibility();
+  $("#deleteLensBtn").classList.add("hidden");
+}
+
+function openNewLens() {
+  resetLensForm();
+  showView("lens");
+}
+
+async function openLens(lensId) {
+  const report = await dbGet(state.currentReportId);
+  const lens = report.lenses.find((l) => l.id === lensId);
+  if (!lens) return;
+  resetLensForm();
+  state.currentLensId = lensId;
+  $("#l_name").value = lens.name || "";
+  $("#l_zoom").checked = !!lens.zoom;
+  $("#l_focal").value = lens.focal || "";
+  $("#l_focalMin").value = lens.focalMin || "";
+  $("#l_focalMax").value = lens.focalMax || "";
+  updateLensFormVisibility();
+  $("#deleteLensBtn").classList.remove("hidden");
+  showView("lens");
+}
+
+$("#addLensBtn").addEventListener("click", openNewLens);
+
+$("#lensForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const report = await dbGet(state.currentReportId);
+  const name = $("#l_name").value.trim();
+  if (!name) return;
+  const dupe = findLensByName(report, name);
+  if (dupe && dupe.id !== state.currentLensId) {
+    alert(`A lens named "${dupe.name}" is already in this project.`);
+    return;
+  }
+  let lens;
+  if (state.currentLensId) {
+    lens = report.lenses.find((l) => l.id === state.currentLensId);
+  } else {
+    lens = { id: uid() };
+    report.lenses.push(lens);
+  }
+  lens.name = name;
+  lens.zoom = $("#l_zoom").checked;
+  lens.focal = lens.zoom ? "" : $("#l_focal").value.trim();
+  lens.focalMin = lens.zoom ? $("#l_focalMin").value.trim() : "";
+  lens.focalMax = lens.zoom ? $("#l_focalMax").value.trim() : "";
+  for (const s of report.shots) if (s.lensId === lens.id) s.lens = lens.name;
+  await dbPut(report);
+  await openReport(report.id);
+});
+
+$("#deleteLensBtn").addEventListener("click", async () => {
+  if (!state.currentLensId) return;
+  const ok = confirm("Delete this lens from the project list? Shots that used it keep the lens name.");
+  if (!ok) return;
+  const report = await dbGet(state.currentReportId);
+  report.lenses = report.lenses.filter((l) => l.id !== state.currentLensId);
+  for (const s of report.shots) if (s.lensId === state.currentLensId) s.lensId = null;
+  await dbPut(report);
+  await openReport(report.id);
+});
+
 /* ---------- SHOT view ---------- */
 const fieldIds = [
-  "card", "clip", "lens", "fps", "shutter",
+  "card", "clip", "focalIn", "focalOut", "fps", "shutter",
   "tiltIn", "tiltOut", "rollIn", "rollOut", "focusIn", "focusOut",
   "camHeightIn", "camHeightOut", "notes",
 ];
@@ -592,6 +735,74 @@ function renderCamSection(report, selectedCameraId) {
     sel.appendChild(opt);
   }
   if (selectedCameraId && report.cameras.some((c) => c.id === selectedCameraId)) sel.value = selectedCameraId;
+}
+
+function renderLensSelect(report, shot) {
+  const sel = $("#f_lensId");
+  sel.innerHTML = "";
+  const add = (value, text) => {
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = text;
+    sel.appendChild(opt);
+  };
+  add("", report.lenses.length ? "— Select lens —" : "— No lenses yet —");
+  for (const lens of report.lenses) add(lens.id, `${lens.name} (${lensDetail(lens)})`);
+  add(NEW_LENS_VALUE, "+ New lens…");
+
+  $("#f_newLensName").value = "";
+  $("#f_newLensZoom").checked = false;
+  if (shot) {
+    const lens = shotLens(report, shot);
+    if (lens) sel.value = lens.id;
+    else if (shot.lens) {
+      // lens typed before lens lists existed, or removed from the list
+      sel.value = NEW_LENS_VALUE;
+      $("#f_newLensName").value = shot.lens;
+    }
+  } else if (report.lenses.length === 1) {
+    sel.value = report.lenses[0].id;
+  }
+  updateLensFieldVisibility(report);
+}
+
+function updateLensFieldVisibility(report) {
+  const val = $("#f_lensId").value;
+  const isNew = val === NEW_LENS_VALUE;
+  $("#f_newLens_wrap").classList.toggle("hidden", !isNew);
+  const lens = report.lenses.find((l) => l.id === val);
+  const zoom = isNew ? $("#f_newLensZoom").checked : !!(lens && lens.zoom);
+  $("#f_focal_wrap").classList.toggle("hidden", !zoom);
+}
+
+async function onLensFieldChange() {
+  updateLensFieldVisibility(await dbGet(state.currentReportId));
+}
+$("#f_lensId").addEventListener("change", onLensFieldChange);
+$("#f_newLensZoom").addEventListener("change", onLensFieldChange);
+
+/* applies the lens select to the shot, adding a new lens to the project if needed */
+function applyShotLens(report, shot) {
+  const val = $("#f_lensId").value;
+  let lens = null;
+  if (val === NEW_LENS_VALUE) {
+    const name = $("#f_newLensName").value.trim();
+    if (name) {
+      lens = findLensByName(report, name);
+      if (!lens) {
+        lens = { id: uid(), name, zoom: $("#f_newLensZoom").checked, focal: "", focalMin: "", focalMax: "" };
+        report.lenses.push(lens);
+      }
+    }
+  } else if (val) {
+    lens = report.lenses.find((l) => l.id === val) || null;
+  }
+  shot.lensId = lens ? lens.id : null;
+  shot.lens = lens ? lens.name : "";
+  if (!lens || !lens.zoom) {
+    shot.focalIn = "";
+    shot.focalOut = "";
+  }
 }
 
 function resolveShotCameraId(report) {
@@ -627,6 +838,7 @@ async function openNewShot() {
   const report = await dbGet(state.currentReportId);
   resetShotForm();
   renderCamSection(report, null);
+  renderLensSelect(report, null);
   showView("shot");
 }
 
@@ -641,6 +853,7 @@ async function openShot(shotId) {
   $("#f_rigCustom").value = shot.rigCustom || "";
   $("#f_rigCustom_wrap").classList.toggle("hidden", $("#f_rig").value !== "Custom");
   renderCamSection(report, shot.cameraId);
+  renderLensSelect(report, shot);
   if (shot.photo) {
     const img = $("#photoPreview");
     img.src = toObjectUrl(shot.photo);
@@ -669,6 +882,8 @@ $("#duplicateShotBtn").addEventListener("click", async () => {
   copy.rigType = src.rigType;
   copy.rigCustom = src.rigCustom;
   copy.cameraId = src.cameraId;
+  copy.lensId = src.lensId || null;
+  copy.lens = src.lens || "";
   report.shots.push(copy);
   await dbPut(report);
   await openShot(copy.id);
@@ -719,6 +934,7 @@ $("#shotForm").addEventListener("submit", async (e) => {
   shot.rigType = $("#f_rig").value;
   shot.rigCustom = shot.rigType === "Custom" ? $("#f_rigCustom").value.trim() : "";
   shot.cameraId = resolveShotCameraId(report);
+  applyShotLens(report, shot);
   if (state.pendingPhotoBlob) shot.photo = state.pendingPhotoBlob;
 
   await dbPut(report);
@@ -738,7 +954,7 @@ $("#deleteShotBtn").addEventListener("click", async () => {
 
 /* ---------- navigation chrome ---------- */
 topbar.backBtn.addEventListener("click", async () => {
-  if (state.view === "shot" || state.view === "camera") {
+  if (state.view === "shot" || state.view === "camera" || state.view === "lens") {
     await openReport(state.currentReportId);
   } else if (state.view === "report" || state.view === "newReport") {
     state.currentReportId = null;
@@ -850,12 +1066,18 @@ async function exportReportPdf(report) {
     const camText = cam ? camFullLabel(cam) : "—";
     const resText = cam ? camResText(cam) : "—";
     const rigText = shot.rigType === "Custom" ? shot.rigCustom || "—" : shot.rigType || "—";
+    const lens = shotLens(report, shot);
+    const lensName = shotLensName(report, shot);
+    const lensText = lens && !lens.zoom && lens.focal && !lensName.includes(lens.focal) ? `${lensName} (${lens.focal})` : lensName;
+    const showFocal = (lens && lens.zoom) || shot.focalIn || shot.focalOut;
     const rows = [
       ["Card", shot.card],
       ["Clip", shot.clip],
       ["Cam", camText],
-      ["Lens", shot.lens],
       ["Res", resText],
+      ["Lens", lensText],
+      ["Rig", rigText],
+      ...(showFocal ? [["Focal In", shot.focalIn], ["Focal Out", shot.focalOut]] : []),
       ["FPS", shot.fps],
       ["Shutter", shot.shutter],
       ["Tilt In", shot.tiltIn],
@@ -866,7 +1088,6 @@ async function exportReportPdf(report) {
       ["Focus Out", shot.focusOut],
       ["Cam Height In", shot.camHeightIn],
       ["Cam Height Out", shot.camHeightOut],
-      ["Rig", rigText],
     ];
     const rowH = 8;
     doc.setFontSize(10);

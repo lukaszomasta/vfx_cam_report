@@ -60,6 +60,14 @@
         <div id="cameraList" class="list"></div>
       </div>
 
+      <div class="cameras-section">
+        <div class="cameras-section-head">
+          <span>Lenses</span>
+          <button type="button" id="addLensBtn" class="btn ghost small">+ Add Lens</button>
+        </div>
+        <div id="lensList" class="list"></div>
+      </div>
+
       <div id="shotList" class="list"></div>
       <p id="reportEmpty" class="empty-hint hidden">No shots logged yet.</p>
       <div class="report-actions">
@@ -88,9 +96,35 @@
         <label id="c_customRes_wrap" class="hidden">Custom Resolution
           <input type="text" id="c_customRes" autocomplete="off">
         </label>
+        <label id="c_customSensor_wrap" class="hidden">Sensor Size (mm)
+          <input type="text" id="c_customSensor" placeholder="e.g. 36.70 x 25.54" autocomplete="off">
+        </label>
         <div class="form-actions">
           <button type="button" id="deleteCameraBtn" class="btn danger hidden">Delete</button>
           <button type="submit" class="btn primary">Save Camera</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- LENS: add / edit -->
+    <section id="view-lens" class="view">
+      <form id="lensForm" class="form">
+        <label>Lens Name
+          <input type="text" id="l_name" placeholder="e.g. Cooke S4 32mm" autocomplete="off" required>
+        </label>
+        <label class="check-label">
+          <input type="checkbox" id="l_zoom"> Zoom lens
+        </label>
+        <label id="l_focal_wrap">Focal Length
+          <input type="text" id="l_focal" placeholder="e.g. 32mm" autocomplete="off">
+        </label>
+        <div id="l_range_wrap" class="field-grid hidden">
+          <label>Focal Min <input type="text" id="l_focalMin" placeholder="24mm" autocomplete="off"></label>
+          <label>Focal Max <input type="text" id="l_focalMax" placeholder="290mm" autocomplete="off"></label>
+        </div>
+        <div class="form-actions">
+          <button type="button" id="deleteLensBtn" class="btn danger hidden">Delete</button>
+          <button type="submit" class="btn primary">Save Lens</button>
         </div>
       </form>
     </section>
@@ -117,7 +151,18 @@
 
         <div id="camDisplayWrap" class="cam-display"></div>
 
-        <label>Lens <input type="text" id="f_lens" autocomplete="off"></label>
+        <label>Lens
+          <select id="f_lensId"></select>
+        </label>
+        <div id="f_newLens_wrap" class="new-lens hidden">
+          <label>New Lens Name <input type="text" id="f_newLensName" placeholder="e.g. Cooke S4 32mm" autocomplete="off"></label>
+          <label class="check-label"><input type="checkbox" id="f_newLensZoom"> Zoom lens</label>
+          <span class="hint">Will be added to this project's lens list when you save the shot.</span>
+        </div>
+        <div id="f_focal_wrap" class="field-grid hidden">
+          <label>Focal In <input type="text" id="f_focalIn" inputmode="decimal" autocomplete="off"></label>
+          <label>Focal Out <input type="text" id="f_focalOut" inputmode="decimal" autocomplete="off"></label>
+        </div>
 
         <div class="field-grid">
           <label>FPS <input type="text" id="f_fps" autocomplete="off"></label>
@@ -140,6 +185,8 @@
             <option>Dolly</option>
             <option>Crane</option>
             <option>Techno</option>
+            <option>Steadicam</option>
+            <option>Sticks</option>
             <option>Ronin</option>
             <option>Handheld</option>
             <option>Custom</option>
