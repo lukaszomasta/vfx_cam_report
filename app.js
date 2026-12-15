@@ -260,6 +260,7 @@ const views = {
   newReport: $("#view-new-report"),
   report: $("#view-report"),
   camera: $("#view-camera"),
+  lensList: $("#view-lens-list"),
   lens: $("#view-lens"),
   shot: $("#view-shot"),
 };
@@ -281,6 +282,8 @@ function showView(name) {
     fab.textContent = "+";
   } else if (name === "camera") {
     topbar.title.textContent = state.currentCameraId ? "Edit Camera" : "Add Camera";
+  } else if (name === "lensList") {
+    topbar.title.textContent = "Lenses";
   } else if (name === "lens") {
     topbar.title.textContent = state.currentLensId ? "Edit Lens" : "Add Lens";
   } else if (name === "shot") {
@@ -619,7 +622,8 @@ async function openReport(id) {
   `;
 
   renderCamerasList(report);
-  renderLensList(report);
+  const lensCount = report.lenses.length;
+  $("#lensesNavMeta").textContent = lensCount ? `${lensCount} lens${lensCount === 1 ? "" : "es"}` : "No lenses yet";
 
   const shots = [...report.shots].sort((a, b) => a.shotNumber - b.shotNumber);
   const list = $("#shotList");
@@ -667,6 +671,14 @@ function renderCamerasList(report) {
     camList.appendChild(row);
   }
 }
+
+async function openLensListView() {
+  const report = await dbGet(state.currentReportId);
+  renderLensList(report);
+  $("#lensListEmpty").classList.toggle("hidden", report.lenses.length > 0);
+  showView("lensList");
+}
+$("#lensesNavRow").addEventListener("click", openLensListView);
 
 function renderLensList(report) {
   const list = $("#lensList");
@@ -920,7 +932,7 @@ $("#lensForm").addEventListener("submit", async (e) => {
   lens.focalMax = lens.zoom ? $("#l_focalMax").value.trim() : "";
   for (const s of report.shots) if (s.lensId === lens.id) s.lens = lens.name;
   await dbPut(report);
-  await openReport(report.id);
+  await openLensListView();
 });
 
 $("#deleteLensBtn").addEventListener("click", async () => {
@@ -931,7 +943,7 @@ $("#deleteLensBtn").addEventListener("click", async () => {
   report.lenses = report.lenses.filter((l) => l.id !== state.currentLensId);
   for (const s of report.shots) if (s.lensId === state.currentLensId) s.lensId = null;
   await dbPut(report);
-  await openReport(report.id);
+  await openLensListView();
 });
 
 /* ---------- SHOT view ---------- */
@@ -1186,7 +1198,11 @@ $("#deleteShotBtn").addEventListener("click", async () => {
 
 /* ---------- navigation chrome ---------- */
 topbar.backBtn.addEventListener("click", async () => {
-  if (state.view === "shot" || state.view === "camera" || state.view === "lens" || (state.view === "newReport" && state.editingReport)) {
+  if (state.view === "lens") {
+    await openLensListView();
+  } else if (state.view === "lensList") {
+    await openReport(state.currentReportId);
+  } else if (state.view === "shot" || state.view === "camera" || (state.view === "newReport" && state.editingReport)) {
     state.editingReport = false;
     await openReport(state.currentReportId);
   } else if (state.view === "report" || state.view === "newReport") {
