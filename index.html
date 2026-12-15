@@ -23,6 +23,17 @@
 
     <!-- HOME: list of reports -->
     <section id="view-home" class="view active">
+      <div id="backupBar" class="backup-bar">
+        <div class="backup-status">
+          <span class="cam-display-label">Auto-backup</span>
+          <span id="backupStatusText">Off</span>
+        </div>
+        <div class="backup-actions">
+          <button type="button" id="backupFolderBtn" class="btn ghost small">Choose folder</button>
+          <button type="button" id="importBackupBtn" class="btn ghost small">Import</button>
+        </div>
+        <input type="file" id="importInput" accept="application/json,.json" hidden>
+      </div>
       <div id="reportList" class="list"></div>
       <p id="homeEmpty" class="empty-hint hidden">No reports yet. Start one with the button below.</p>
     </section>
@@ -43,14 +54,14 @@
           <input type="email" id="nr_email" placeholder="name@example.com" autocomplete="off">
         </label>
         <div class="form-actions">
-          <button type="submit" class="btn primary">Create Report</button>
+          <button type="submit" id="newReportSubmit" class="btn primary">Create Report</button>
         </div>
       </form>
     </section>
 
     <!-- REPORT: shot list for one day -->
     <section id="view-report" class="view">
-      <div class="report-header" id="reportHeaderInfo"></div>
+      <div class="report-header" id="reportHeaderInfo" role="button" aria-label="Edit report details"></div>
 
       <div class="cameras-section">
         <div class="cameras-section-head">
@@ -72,6 +83,7 @@
       <p id="reportEmpty" class="empty-hint hidden">No shots logged yet.</p>
       <div class="report-actions">
         <button id="exportPdfBtn" class="btn ghost">Export PDF</button>
+        <button id="saveJsonBtn" class="btn ghost">Save JSON</button>
       </div>
     </section>
 

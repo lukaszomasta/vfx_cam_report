@@ -131,8 +131,9 @@ function shotLensName(report, shot) {
 
 /* ---------- tiny IndexedDB wrapper ---------- */
 const DB_NAME = "camAssistDB";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE = "reports";
+const SETTINGS = "settings";
 
 function openDB() {
   return new Promise((resolve, reject) => {
@@ -141,6 +142,9 @@ function openDB() {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE)) {
         db.createObjectStore(STORE, { keyPath: "id" });
+      }
+      if (!db.objectStoreNames.contains(SETTINGS)) {
+        db.createObjectStore(SETTINGS);
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -182,9 +186,29 @@ function normalizeReport(r) {
 
 async function dbPut(report) {
   const db = await dbPromise;
-  return new Promise((resolve, reject) => {
+  await new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, "readwrite");
     tx.objectStore(STORE).put(report);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  scheduleBackup(report);
+}
+
+async function settingGet(key) {
+  const db = await dbPromise;
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(SETTINGS, "readonly").objectStore(SETTINGS).get(key);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function settingSet(key, value) {
+  const db = await dbPromise;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(SETTINGS, "readwrite");
+    tx.objectStore(SETTINGS).put(value, key);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
@@ -207,6 +231,7 @@ const state = {
   currentShotId: null,
   currentCameraId: null,
   currentLensId: null,
+  editingReport: false,
   pendingPhotoBlob: null,
   pendingPhotoRemoved: false,
 };
@@ -251,7 +276,7 @@ function showView(name) {
     topbar.title.textContent = "Cam Assist";
     fab.textContent = "+";
   } else if (name === "newReport") {
-    topbar.title.textContent = "New Report";
+    topbar.title.textContent = state.editingReport ? "Edit Report" : "New Report";
   } else if (name === "report") {
     fab.textContent = "+";
   } else if (name === "camera") {
@@ -322,6 +347,174 @@ function blobToDataURL(blob) {
   });
 }
 
+/* ---------- auto-backup ----------
+   The user picks a folder once; every write of a report rewrites one JSON
+   file for that project day (project_date.json), photos included as data
+   URLs, so the folder holds one file per day rather than one per save. */
+const BACKUP_FORMAT = "cam-assist-report";
+const backup = {
+  supported: "showDirectoryPicker" in window,
+  dir: null,
+  status: "off", // off | ok | paused | error | unsupported
+  message: "",
+  lastSaved: null,
+  queue: Promise.resolve(),
+};
+
+async function initBackup() {
+  if (!backup.supported) return setBackupStatus("unsupported");
+  backup.dir = (await settingGet("backupDir")) || null;
+  if (!backup.dir) return setBackupStatus("off");
+  const perm = await backup.dir.queryPermission({ mode: "readwrite" });
+  setBackupStatus(perm === "granted" ? "ok" : "paused");
+}
+
+function setBackupStatus(status, message = "") {
+  backup.status = status;
+  backup.message = message;
+  const box = $("#backupBar .backup-status");
+  const text = $("#backupStatusText");
+  const btn = $("#backupFolderBtn");
+  box.classList.toggle("ok", status === "ok");
+  box.classList.toggle("warn", status === "paused" || status === "error");
+  btn.classList.toggle("hidden", status === "unsupported");
+  btn.textContent = status === "paused" ? "Reconnect" : backup.dir ? "Change folder" : "Choose folder";
+  if (status === "unsupported") text.textContent = "Not available in this browser (use Chrome) — use Save JSON in a report";
+  else if (status === "off") text.textContent = "Off — choose a folder";
+  else if (status === "paused") text.textContent = "Paused — tap Reconnect to allow access";
+  else if (status === "error") text.textContent = "Failed: " + message;
+  else {
+    const when = backup.lastSaved ? " · saved " + backup.lastSaved.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+    text.textContent = `On · ${backup.dir.name}${when}`;
+  }
+}
+
+function backupFileName(report) {
+  const project = (report.project || "report").replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "") || "report";
+  return `${project}_${report.date}.json`;
+}
+
+async function serializeReport(report) {
+  const shots = [];
+  for (const s of report.shots) {
+    shots.push({ ...s, photo: s.photo ? await blobToDataURL(s.photo) : null });
+  }
+  return { format: BACKUP_FORMAT, version: 1, savedAt: new Date().toISOString(), report: { ...report, shots } };
+}
+
+async function deserializeReport(data) {
+  const r = data && data.format === BACKUP_FORMAT ? data.report : null;
+  if (!r || !r.id || !Array.isArray(r.shots)) throw new Error("Not a Cam Assist backup file.");
+  for (const s of r.shots) {
+    s.photo = s.photo ? await (await fetch(s.photo)).blob() : null;
+  }
+  return normalizeReport(r);
+}
+
+async function writeBackup(report) {
+  const dir = backup.dir;
+  let perm = await dir.queryPermission({ mode: "readwrite" });
+  if (perm !== "granted") {
+    // works while the tap that triggered the save still counts as a user gesture
+    try { perm = await dir.requestPermission({ mode: "readwrite" }); } catch (_) {}
+  }
+  if (perm !== "granted") return setBackupStatus("paused");
+
+  const files = (await settingGet("backupFiles")) || {};
+  let name = backupFileName(report);
+  const takenByOther = Object.entries(files).some(([id, f]) => id !== report.id && f === name);
+  if (takenByOther) name = name.replace(/\.json$/, `_${report.id.slice(0, 6)}.json`);
+
+  const json = JSON.stringify(await serializeReport(report));
+  const handle = await dir.getFileHandle(name, { create: true });
+  const writable = await handle.createWritable();
+  await writable.write(json);
+  await writable.close();
+
+  // project or date renamed: drop the file under the old name
+  const prev = files[report.id];
+  if (prev && prev !== name) {
+    try { await dir.removeEntry(prev); } catch (_) {}
+  }
+  files[report.id] = name;
+  await settingSet("backupFiles", files);
+  backup.lastSaved = new Date();
+  setBackupStatus("ok");
+}
+
+function scheduleBackup(report) {
+  if (!backup.dir) return backup.queue;
+  backup.queue = backup.queue
+    .then(() => writeBackup(report))
+    .catch((err) => {
+      console.error("backup failed", err);
+      setBackupStatus("error", err.message || String(err));
+    });
+  return backup.queue;
+}
+
+async function backupAllReports() {
+  for (const r of await dbGetAll()) scheduleBackup(normalizeReport(r));
+  await backup.queue;
+}
+
+$("#backupFolderBtn").addEventListener("click", async () => {
+  try {
+    if (backup.status === "paused" && backup.dir) {
+      const perm = await backup.dir.requestPermission({ mode: "readwrite" });
+      if (perm !== "granted") return setBackupStatus("paused");
+    } else {
+      backup.dir = await window.showDirectoryPicker({ id: "cam-assist-backup", mode: "readwrite" });
+      await settingSet("backupDir", backup.dir);
+      await settingSet("backupFiles", {});
+    }
+    setBackupStatus("ok");
+    await backupAllReports();
+  } catch (err) {
+    if (err.name !== "AbortError") setBackupStatus("error", err.message || String(err));
+  }
+});
+
+/* manual backup of the open report: share sheet on Android (save to Files/Drive), download elsewhere */
+$("#saveJsonBtn").addEventListener("click", async () => {
+  const report = await dbGet(state.currentReportId);
+  const json = JSON.stringify(await serializeReport(report));
+  const file = new File([json], backupFileName(report), { type: "application/json" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: file.name });
+      return;
+    } catch (err) {
+      if (err.name === "AbortError") return;
+    }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+});
+
+$("#importBackupBtn").addEventListener("click", () => $("#importInput").click());
+$("#importInput").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    const report = await deserializeReport(JSON.parse(await file.text()));
+    const existing = await dbGet(report.id);
+    if (existing) {
+      const ok = confirm(`"${existing.project || "Untitled project"}" (${fmtDate(existing.date)}) is already on this device. Replace it with the backup (${report.shots.length} shot(s))?`);
+      if (!ok) return;
+    }
+    await dbPut(report);
+    await renderHome();
+    alert(`Imported "${report.project || "Untitled project"}" — ${report.shots.length} shot(s).`);
+  } catch (err) {
+    alert("Import failed: " + (err.message || err));
+  }
+});
+
 /* ---------- HOME view ---------- */
 async function renderHome() {
   const reports = await dbGetAll();
@@ -355,15 +548,41 @@ function escapeHtml(str) {
 
 /* ---------- NEW REPORT view ---------- */
 function openNewReportForm() {
+  state.editingReport = false;
   $("#nr_date").value = todayIso();
   $("#nr_project").value = "";
   $("#nr_vfxSup").value = "";
   $("#nr_email").value = "";
+  $("#newReportSubmit").textContent = "Create Report";
   showView("newReport");
 }
 
+async function openEditReportForm() {
+  const report = await dbGet(state.currentReportId);
+  if (!report) return;
+  state.editingReport = true;
+  $("#nr_date").value = report.date;
+  $("#nr_project").value = report.project || "";
+  $("#nr_vfxSup").value = report.vfxSupervisor || "";
+  $("#nr_email").value = report.contactEmail || "";
+  $("#newReportSubmit").textContent = "Save Report";
+  showView("newReport");
+}
+$("#reportHeaderInfo").addEventListener("click", openEditReportForm);
+
 $("#newReportForm").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (state.editingReport) {
+    const existing = await dbGet(state.currentReportId);
+    existing.date = $("#nr_date").value || existing.date;
+    existing.project = $("#nr_project").value.trim();
+    existing.vfxSupervisor = $("#nr_vfxSup").value.trim();
+    existing.contactEmail = $("#nr_email").value.trim();
+    await dbPut(existing);
+    state.editingReport = false;
+    await openReport(existing.id);
+    return;
+  }
   const report = {
     id: uid(),
     date: $("#nr_date").value || todayIso(),
@@ -465,6 +684,11 @@ $("#deleteReportBtn").addEventListener("click", async () => {
   const ok = confirm(`Delete report "${report.project || "Untitled project"}" (${fmtDate(report.date)}) and all ${report.shots.length} shot(s)? This can't be undone.`);
   if (!ok) return;
   await dbDelete(state.currentReportId);
+  const files = (await settingGet("backupFiles")) || {};
+  if (files[state.currentReportId]) {
+    delete files[state.currentReportId];
+    await settingSet("backupFiles", files);
+  }
   state.currentReportId = null;
   clearObjectUrls();
   await renderHome();
@@ -954,7 +1178,8 @@ $("#deleteShotBtn").addEventListener("click", async () => {
 
 /* ---------- navigation chrome ---------- */
 topbar.backBtn.addEventListener("click", async () => {
-  if (state.view === "shot" || state.view === "camera" || state.view === "lens") {
+  if (state.view === "shot" || state.view === "camera" || state.view === "lens" || (state.view === "newReport" && state.editingReport)) {
+    state.editingReport = false;
     await openReport(state.currentReportId);
   } else if (state.view === "report" || state.view === "newReport") {
     state.currentReportId = null;
@@ -1138,6 +1363,7 @@ function imageDimensions(dataUrl) {
 (async function init() {
   await renderHome();
   showView("home");
+  await initBackup().catch((err) => setBackupStatus("error", err.message || String(err)));
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }

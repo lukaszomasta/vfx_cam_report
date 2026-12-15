@@ -140,6 +140,7 @@ img.card-thumb { object-fit: cover; }
   margin-top: 18px;
   display: flex;
   justify-content: center;
+  gap: 10px;
 }
 
 /* --- cameras section --- */
@@ -354,3 +355,29 @@ img.card-thumb { object-fit: cover; }
   border-radius: 10px;
 }
 .new-lens .hint { color: var(--text-dim); font-size: 0.8rem; }
+
+/* --- backup bar --- */
+.backup-bar {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.backup-status { flex: 1; min-width: 140px; font-size: 0.9rem; }
+.backup-status.ok #backupStatusText { color: #7fcf7f; }
+.backup-status.warn #backupStatusText { color: var(--accent); }
+.backup-actions { display: flex; gap: 8px; }
+.report-header { cursor: pointer; position: relative; }
+.report-header::after {
+  content: "Edit";
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
