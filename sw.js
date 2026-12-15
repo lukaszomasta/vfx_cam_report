@@ -1,4 +1,4 @@
-const CACHE = "cam-assist-v9";
+const CACHE = "cam-assist-v10";
 const ASSETS = [
   "./",
   "./index.html",

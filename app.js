@@ -379,7 +379,7 @@ function setBackupStatus(status, message = "") {
   box.classList.toggle("warn", status === "paused" || status === "error");
   btn.classList.toggle("hidden", status === "unsupported");
   btn.textContent = status === "paused" ? "Reconnect" : backup.dir ? "Change folder" : "Choose folder";
-  if (status === "unsupported") text.textContent = "Not available in this browser (use Chrome) — use Save JSON in a report";
+  if (status === "unsupported") text.textContent = unsupportedBackupMessage();
   else if (status === "off") text.textContent = "Off — choose a folder";
   else if (status === "paused") text.textContent = "Paused — tap Reconnect to allow access";
   else if (status === "error") text.textContent = "Failed: " + message;
@@ -387,6 +387,14 @@ function setBackupStatus(status, message = "") {
     const when = backup.lastSaved ? " · saved " + backup.lastSaved.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
     text.textContent = `On · ${backup.dir.name}${when}`;
   }
+}
+
+function unsupportedBackupMessage() {
+  const ua = navigator.userAgent;
+  const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (isIOS) return "Not available on iPhone — back up each report with Save JSON → Save to Files";
+  if (navigator.brave) return "Blocked by Brave — use Save JSON in each report, or install the app from Chrome";
+  return "Not available in this browser — use Save JSON in each report, or install the app from Chrome";
 }
 
 function backupFileName(report) {
