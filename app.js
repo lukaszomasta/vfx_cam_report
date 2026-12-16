@@ -296,9 +296,17 @@ function fmtDate(iso) {
   const d = new Date(iso + "T00:00:00");
   return d.toLocaleDateString(undefined, { weekday: "short", year: "numeric", month: "short", day: "numeric" });
 }
+function isoLocal(d) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
 function todayIso() {
-  const d = new Date();
-  return d.toISOString().slice(0, 10);
+  return isoLocal(new Date());
+}
+function nextDayIso(iso) {
+  const d = new Date(iso + "T00:00:00");
+  d.setDate(d.getDate() + 1);
+  return isoLocal(d);
 }
 function uid() {
   return (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
@@ -697,6 +705,33 @@ function renderLensList(report) {
     list.appendChild(row);
   }
 }
+
+/* new report for the next shoot day: same project, people, cameras and lenses; no shots */
+$("#duplicateReportBtn").addEventListener("click", async () => {
+  const src = await dbGet(state.currentReportId);
+  if (!src) return;
+  // day after the source, but never in the past (duplicating yesterday's report today gives today)
+  const next = nextDayIso(src.date);
+  const date = next > todayIso() ? next : todayIso();
+  const ok = confirm(
+    `Create a new report for ${fmtDate(date)} with the same project, ${src.cameras.length} camera(s) and ${src.lenses.length} lens(es)? Shots are not copied.`
+  );
+  if (!ok) return;
+  const copy = {
+    id: uid(),
+    date,
+    project: src.project,
+    vfxSupervisor: src.vfxSupervisor,
+    contactEmail: src.contactEmail,
+    createdAt: new Date().toISOString(),
+    cameras: structuredClone(src.cameras),
+    lenses: structuredClone(src.lenses),
+    shots: [],
+  };
+  await dbPut(copy);
+  clearObjectUrls();
+  await openReport(copy.id);
+});
 
 $("#deleteReportBtn").addEventListener("click", async () => {
   if (!state.currentReportId) return;

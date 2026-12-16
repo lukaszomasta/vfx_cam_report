@@ -140,6 +140,7 @@ img.card-thumb { object-fit: cover; }
   margin-top: 18px;
   display: flex;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
